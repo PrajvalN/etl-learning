@@ -47,3 +47,21 @@ Known simplifications (v1):
 - Plan: in the transform step, derive missing TI as NG − D and flag it as derived
 - Future automated check: every region-hour should have all 4 measures
 
+## Data source: Open-Meteo weather
+- Endpoint: https://archive-api.open-meteo.com/v1/archive (no API key)
+- Params: latitude, longitude, start_date, end_date, hourly (comma-separated list), timezone=GMT
+- Variables: temperature_2m (°C), relative_humidity_2m (%)
+- Layout: column-oriented (parallel lists per variable), unlike EIA's list of rows
+- Returns the nearest grid cell, not the exact point (Boston: ~5 km off)
+- end_date includes the whole day; EIA's end includes a single hour
+- Decision: keep Celsius and request timezone=GMT so hours line up with EIA (UTC)
+
+## Date ranges: EIA vs Open-Meteo
+- EIA `end` is an hour, and it's included:
+  start=2026-08-01T00, end=2026-08-02T00 -> 25 hours (all of Aug 1 + Aug 2 00:00)
+- Open-Meteo `end_date` is a whole day, and it's included:
+  start_date=2026-08-01, end_date=2026-08-01 -> 24 hours (all of Aug 1)
+- EIA extract runs to 2026-11-01T00, so the weather extract must use end_date=2026-11-01
+  to cover that last hour. This adds 23 extra weather hours on Nov 1, which drop out in the join.
+- Rule: when two sources define date ranges differently, make the second source fully cover
+  the first. Extra rows are harmless; missing rows leave gaps.
